@@ -57,6 +57,7 @@ def main():
         "pmts": pmts,
         "tmit_bpms": tmit,
         "tmitloss": m.get("tmitloss") or {"downstream": [], "upstream": []},
+        "toroids": _toroids(m["area"], d, m["charge_toroids"]),
         "jitter_bpms": m["jitter_bpms"],
         "charge_toroids": m["charge_toroids"],
         "default_detector": _cu(m["default_detector"]),
@@ -65,7 +66,7 @@ def main():
     p.write_text(json.dumps(r, indent=1, sort_keys=True))
     sys.stdout.write(
         f"{p}: {len(r['wire_pvs'])} wire pvs, {len(bpms)} bpms, {len(tmit)} tmit bpms,"
-        f" {len(pmts)} pmts, {len(lblms)} lblms\n"
+        f" {len(pmts)} pmts, {len(lblms)} lblms, {len(r['toroids'])} toroids\n"
     )
 
 
@@ -104,6 +105,24 @@ def _find_wire(name):
 
 def _load(name):
     return yaml.safe_load((_DB / name).read_text())
+
+
+def _toroids(area, db, names):
+    """Return {toroid: control_name} for the charge toroids slac-devices can create.
+
+    POSIT: slac_measurements creates every charge_toroids entry starting with "IM"
+    as a toroid in the wire's area and reads its TMIT buffer.
+    """
+    r = {}
+    for n in names:
+        if not n.startswith("IM"):
+            continue
+        c = ((db.get("toroids") or {}).get(n) or {}).get("controls_information")
+        if c:
+            r[n] = c["control_name"]
+        else:
+            sys.stdout.write(f"skipping charge toroid {n}: not in {area}.yaml\n")
+    return r
 
 
 if __name__ == "__main__":

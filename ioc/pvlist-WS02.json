@@ -321,6 +321,10 @@
   "downstream": [],
   "upstream": []
  },
+ "toroids": {
+  "IM02": "TORO:IN20:431",
+  "IM03": "TORO:IN20:791"
+ },
  "wire": "WS02",
  "wire_control_name": "WIRE:IN20:561",
  "wire_pvs": {

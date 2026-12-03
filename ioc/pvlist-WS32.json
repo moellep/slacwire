@@ -422,6 +422,7 @@
   "downstream": [],
   "upstream": []
  },
+ "toroids": {},
  "wire": "WS32",
  "wire_control_name": "WIRE:LTUH:735",
  "wire_pvs": {

@@ -7,7 +7,8 @@ Serves, under the real PV names:
   * EDEF:SYS0:<1-11>:*   EDEF reservation, config, start, count, free
   * IOC:IN20:EV01:EDEF*  EDEF reserve request / available count
   * PNBN:SYS0:<1-140>:*  mask names / bit positions (read by EDEF config)
-  * <pv>HST<1-11>        waveform buffers: wire POSN, PMT QDCRAW, LBLM FAST, BPM X/Y/TMIT
+  * <pv>HST<1-11>        waveform buffers: wire POSN, PMT QDCRAW, LBLM FAST, BPM X/Y/TMIT,
+                         charge toroid TMIT
   * IOC:BSY0:MP01:BYKIK_RATE, BYKIKS_RATE  BYKIK kicker rates (--bykik-rate, caput)
 
 BYKIK: shots are 120 Hz. For a wire in LTUH (BYKIK) or LTUS (BYKIKS), only
@@ -24,7 +25,8 @@ the wire actually passed through.
 
 Data sources, in order of authority:
   * waveforms (wire POSN, PMT QDCRAW, 16 BPM X/Y) replay a real scan file
-    (--h5); TMIT is synthesized so TMITLOSS reproduces the file's TMITLOSS.
+    (--h5); TMIT is synthesized so TMITLOSS reproduces the file's TMITLOSS,
+    and charge toroid TMIT follows the BPMs' shot-to-shot charge.
     When --wire is not the file's wire, every PMT and LBLM replays the file's
     default detector.
   * static PV values come from a JSON file (--values) of the form
@@ -32,11 +34,15 @@ Data sources, in order of authority:
 The EPICS archiver does not store the *HST* or EDEF PVs, so those can't come
 from archived data.
 
-The server binds to 127.0.0.1 only. Point clients at it with:
+The PVs are served over Channel Access, PV Access, or both (--protocol; default
+both, sharing one state). Servers bind to 127.0.0.1 only. Point clients at them
+with:
 
     export EPICS_CA_ADDR_LIST=127.0.0.1 EPICS_CA_AUTO_ADDR_LIST=NO
+    export EPICS_PVA_ADDR_LIST=127.0.0.1 EPICS_PVA_AUTO_ADDR_LIST=NO
 
-Set EPICS_CA_SERVER_PORT to move it off 5064.
+Set EPICS_CA_SERVER_PORT to move CA off 5064, EPICS_PVAS_SERVER_PORT to move
+PVA off 5075.
 
 Faults (--fault NAME) recreate failures slacwire is written to handle:
   dead-detector   default detector's PMT buffer is all zeros (degenerate fit)
@@ -60,16 +66,17 @@ Assumptions not confirmed against the real IOC (marked ASSUMED in code):
 """
 import argparse
 import asyncio
+import functools
 import json
 import pathlib
 import sys
 import time
 
-import caproto
-import caproto.asyncio.server
-import caproto.server
 import h5py
 import numpy as np
+
+import ioc_ca
+import ioc_server
 
 _BEAMCODE_DEFAULT = 2
 # Choices of the real IOC:BSY0:MP01:BYKIK*_RATE enum that slac_timing.masks maps.
@@ -137,7 +144,7 @@ _WIRE = "WS28144"
 
 
 class Sim:
-    """All PV definitions and behavior; ``bind`` connects it to a running server."""
+    """All PV definitions and behavior; ``bind`` connects it to an ``ioc_server.Server``."""
 
     def __init__(
         self,
@@ -159,7 +166,7 @@ class Sim:
         self._armed = False
         self._parked = _PARKED
         self._tasks = {}
-        self._pvdb = None
+        self._server = None
         self._fault = None
         self._fault_init = fault or ""
         self._busy = busy_slots
@@ -173,8 +180,8 @@ class Sim:
         self._add_sioc()
         self._add_buffers()
 
-    def bind(self, pvdb):
-        self._pvdb = pvdb
+    def bind(self, server):
+        self._server = server
 
     async def clock(self):
         """Tick SIOC:SYS0:AL00:TOD once a second, like the real time-of-day PV."""
@@ -268,12 +275,12 @@ class Sim:
             )
 
     def _add(self, name, value, put=None, **kw):
-        self.specs[name] = {"value": value, "put": put, "kw": kw}
+        self.specs[name] = ioc_server.PvSpec(value, put, **kw)
 
     def _add_buffers(self):
         for n in range(1, _NSLOTS + 1):
             for pv in self._buffer_pvs():
-                self._add(f"{pv}HST{n}", np.zeros(1), dtype=float, max_length=_MAXN)
+                self._add(f"{pv}HST{n}", np.zeros(1), max_length=_MAXN)
 
     def _add_edef(self):
         self._add(f"{_EDEF_SYSTEM}:EDEFNAME", "", self._on_reserve)
@@ -311,8 +318,7 @@ class Sim:
                 pv,
                 self._bykik_init,
                 self._slot_put(pv, self._on_bykik),
-                dtype=caproto.ChannelType.ENUM,
-                enum_strings=_BYKIK_RATES,
+                choices=_BYKIK_RATES,
             )
 
     def _add_sim(self):
@@ -417,6 +423,7 @@ class Sim:
         for b in self._pl["bpms"].values():
             r += [f"{b['control_name']}:{s}" for s in ("X", "Y")]
         r += [f"{c}:TMIT" for c in self._pl["tmit_bpms"]]
+        r += [f"{c}:TMIT" for c in self._pl.get("toroids", {}).values()]
         return r
 
     def _cancel(self, key):
@@ -424,12 +431,9 @@ class Sim:
         if t:
             t.cancel()
 
-    def _chan(self, name):
-        return self._pvdb[name]
-
     async def _clear_fault(self):
         for pv in self._fault_pvs:
-            await self._set(pv, self.specs[pv]["value"])
+            await self._set(pv, self.specs[pv].value)
         self._fault_pvs = []
         for n in self._fault_slots:
             if self._val(f"EDEF:SYS0:{n}:NAME") == f"Other User {n}":
@@ -464,7 +468,7 @@ class Sim:
             await self._set(rbv, x0 + d * f)
 
     async def _on_bykik(self, pv, value):
-        # caproto stores an unknown enum string, unlike the real IOC; refuse it.
+        # caproto (CA) stores an unknown enum string, unlike the real IOC; refuse it.
         if value not in _BYKIK_RATES:
             raise ValueError(f"{pv}: {value!r} is not one of {_BYKIK_RATES}")
         sys.stdout.write(f"{pv}: {value}\n")
@@ -564,7 +568,7 @@ class Sim:
         await self._set(f"{self._wire}:MOTR", self._parked)
 
     async def _set(self, name, value):
-        await self._chan(name).write(value)
+        await self._server.set(name, value)
 
     async def _set_avail(self):
         z = sum(
@@ -591,8 +595,7 @@ class Sim:
         return max(1, round(len(self._src["posn"]) * pulses / _SRC_SCAN_PULSES))
 
     def _val(self, name):
-        v = self._chan(name).value
-        return v.decode() if isinstance(v, bytes) else v
+        return self._server.get(name)
 
     def _waveforms(self, n):
         """Return {pv_without_HST: array(n)} for every buffer PV."""
@@ -617,6 +620,10 @@ class Sim:
             if k in down:
                 t = t * (1 - loss / 100.0)
             z[f"{c}:TMIT"] = t
+        # Charge toroids see the same bunch charge as the BPMs
+        for c in self._pl.get("toroids", {}).values():
+            base = self._static.get(f"{c}:TMIT1H", _TMIT_BASE) or _TMIT_BASE
+            z[f"{c}:TMIT"] = base * common * (1 + 0.0005 * rng.standard_normal(n))
         for k, b in self._pl["bpms"].items():
             c = b["control_name"]
             for ax in ("x", "y"):
@@ -639,8 +646,6 @@ class Sim:
         elif self._fault == "stuck-wire":
             z[w] = np.full(n, float(self._val(f"{self._wire}:MOTR.RBV")))
         return z
-
-
 
 
 def main():
@@ -667,6 +672,12 @@ def main():
         default=_BYKIK_RATES[-1],
         help="initial BYKIK and BYKIKS rate; affects LTUH/LTUS wires only",
     )
+    a.add_argument(
+        "--protocol",
+        choices=("both", "ca", "pva"),
+        default="both",
+        help="serve over Channel Access, PV Access, or both with shared state (default both)",
+    )
     a.add_argument("--speed", type=float, default=1.0, help="run scans this much faster")
     a.add_argument(
         "--fault",
@@ -684,24 +695,7 @@ def main():
         wire=args.wire,
         bykik_rate=args.bykik_rate,
     )
-    asyncio.run(_serve(sim, args.fault))
-
-
-class _Group(caproto.server.PVGroup):
-    """PVGroup whose PVs are all defined dynamically from ``Sim.specs``."""
-
-    def __init__(self, sim, *args, **kwargs):
-        for i, (name, s) in enumerate(sim.specs.items()):
-            key = f"pv{i}"
-            kw = dict(s["kw"])
-            if isinstance(s["value"], str):
-                kw.setdefault("dtype", caproto.ChannelType.STRING)
-            p = caproto.server.pvproperty(value=s["value"], name=name, **kw)
-            if s["put"]:
-                p = p.putter(_putter(s["put"]))
-            self._pvs_[key] = p
-            p.__set_name__(self, key)
-        super().__init__(*args, **kwargs)
+    asyncio.run(_serve(sim, _server_factory(args.protocol), args.fault))
 
 
 def _fit(a, n):
@@ -752,14 +746,6 @@ def _load_static(path):
     return z
 
 
-def _putter(handler):
-    async def f(group, instance, value):
-        r = await handler(value)
-        return value if r is None else r
-
-    return f
-
-
 def _record(sweep, shots, beam):
     """Sample per-shot sweep waveforms at ``shots``; shots without beam read no signal."""
     z = {}
@@ -772,15 +758,32 @@ def _record(sweep, shots, beam):
     return z
 
 
-async def _serve(sim, fault):
-    g = _Group(sim, prefix="")
-    sim.bind(g.pvdb)
-    c = caproto.asyncio.server.Context(g.pvdb, interfaces=["127.0.0.1"])
-    sys.stdout.write(f"serving {len(g.pvdb)} PVs on 127.0.0.1\n")
+async def _serve(sim, make_server, fault):
+    # Build the server inside the event loop: caproto and p4p bind to it.
+    server = make_server(sim.specs)
+    sim.bind(server)
     if fault:
         await sim.set_fault(fault)
-    z = asyncio.create_task(sim.clock())
-    await c.run(log_pv_names=False)
+    clock = asyncio.create_task(sim.clock())
+    try:
+        await server.run()
+    finally:
+        clock.cancel()
+
+
+def _server_factory(protocol):
+    """Callable that builds the server for ``protocol`` from the specs."""
+    classes = []
+    if protocol in ("both", "ca"):
+        classes.append(ioc_ca.CaServer)
+    if protocol in ("both", "pva"):
+        # Imported only when needed, so CA alone does not require p4p.
+        import ioc_pva
+
+        classes.append(ioc_pva.PvaServer)
+    if len(classes) == 1:
+        return classes[0]
+    return functools.partial(ioc_server.MultiServer, server_classes=classes)
 
 
 def _tod():

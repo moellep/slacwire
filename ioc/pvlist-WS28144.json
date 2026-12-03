@@ -491,6 +491,7 @@
    "BPM27601"
   ]
  },
+ "toroids": {},
  "wire": "WS28144",
  "wire_control_name": "WIRE:LI28:144",
  "wire_pvs": {

@@ -34,6 +34,7 @@ requires-python = ">=3.11"
 ioc = [
     "caproto",
     "h5py",
+    "p4p",
 ]
 
 [project.scripts]
