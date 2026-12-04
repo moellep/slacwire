@@ -28,7 +28,7 @@ class DiagnosticsMixin:
         per_device: dict[str, int] = {}
         for wire_name in self.devices:
             wire = self.devices[wire_name]
-            ctrl = wire.controls_information.control_name
+            ctrl = wire.meta.cs_name
             count = sum(
                 1 for name in context_cache if ctrl in name
             )
@@ -66,7 +66,7 @@ class DiagnosticsMixin:
         grouped["_unmatched"] = []
 
         ctrl_map = {
-            wire_name: self.devices[wire_name].controls_information.control_name
+            wire_name: self.devices[wire_name].meta.cs_name
             for wire_name in self.devices
         }
 

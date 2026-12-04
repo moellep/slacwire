@@ -27,7 +27,7 @@ class PreflightMixin:
         Raises:
             ValueError: If any active plane has an invalid speed.
         """
-        invalid = device.invalid_profiles()
+        invalid = device.get_invalid_profiles()
         if invalid:
-            message = format_invalid_planes(device.name, invalid)
+            message = format_invalid_planes(device.device_name, invalid)
             raise ValueError(f"Scan refused, invalid wire speed:\n{message}")

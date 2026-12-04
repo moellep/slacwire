@@ -72,7 +72,7 @@ class RunMixin:
                     detector = detector.split(":", 1)[0]
                 profiles = ()
                 if hasattr(data, "fit_result"):
-                    profiles = tuple(device.active_profiles())
+                    profiles = tuple(device.get_active_profiles())
                 self.view.render_multi(
                     data,
                     wire=wire,
@@ -185,7 +185,7 @@ class RunMixin:
         """
         scan_started = datetime.now()
         run_stamp = scan_started.strftime("%Y%m%d_%H%M%S")
-        default_detector = device.metadata.default_detector
+        default_detector = device.meta.default_detector
         if isinstance(default_detector, dict):
             timing = "CU" if self.beampath.startswith("CU") else "SC"
             default_detector = default_detector.get(timing, "")
@@ -197,11 +197,11 @@ class RunMixin:
 
         try:
             data = scan_fn(device, rms_detector=selected_detector)
-            self.results.setdefault(device.name, []).append(data)
+            self.results.setdefault(device.device_name, []).append(data)
 
             path = None
             if self.save:
-                path = self.outdir / f"{file_prefix}_{device.name}_{run_stamp}.h5"
+                path = self.outdir / f"{file_prefix}_{device.device_name}_{run_stamp}.h5"
                 data.save_to_h5(path)
                 print(f"H5_PATH:{path}")
 
@@ -209,10 +209,10 @@ class RunMixin:
             if self.save_plots or self.show:
                 profiles = ()
                 if hasattr(data, "fit_result"):
-                    profiles = tuple(device.active_profiles())
+                    profiles = tuple(device.get_active_profiles())
                 plot_paths = self.view.render(
                     data,
-                    wire=device.name,
+                    wire=device.device_name,
                     detector=selected_detector,
                     profiles=profiles,
                     file_prefix=file_prefix,
@@ -222,14 +222,14 @@ class RunMixin:
                     save=self.save_plots,
                 )
             scope_data = self._resolve_scope_data_path(
-                wire=device.name,
+                wire=device.device_name,
                 method=method,
                 since=scan_started,
             )
 
             self.registry.log(
                 method=method,
-                wire=device.name,
+                wire=device.device_name,
                 beampath=self.beampath,
                 detector=selected_detector,
                 filepath=path,
@@ -239,13 +239,13 @@ class RunMixin:
         except Exception as e:
             if not self.dev_mode:
                 scope_data = self._resolve_scope_data_path(
-                    wire=device.name,
+                    wire=device.device_name,
                     method=method,
                     since=scan_started,
                 )
                 self.registry.log(
                     method=method,
-                    wire=device.name,
+                    wire=device.device_name,
                     beampath=self.beampath,
                     detector=selected_detector,
                     scope_data=scope_data,

@@ -57,15 +57,18 @@ class _FakeData:
 class _FakeDevice:
     def __init__(self, name="WS28144", beam_rate=1000, detector="PMT29150",
                  active_profiles=("x", "y")):
-        self.name = name
-        self.beam_rate = beam_rate
-        self.metadata = SimpleNamespace(default_detector=detector)
+        self.device_name = name
+        self.meta = SimpleNamespace(default_detector=detector)
         self._active_profiles = list(active_profiles)
+        self._values = {"beam_rate": beam_rate}
 
-    def active_profiles(self):
+    def get(self, accessor_name):
+        return self._values[accessor_name]
+
+    def get_active_profiles(self):
         return self._active_profiles
 
-    def invalid_profiles(self):
+    def get_invalid_profiles(self):
         return []
 
 
@@ -239,7 +242,7 @@ class TestWireScanSuite(unittest.TestCase):
                 )
 
             device = _FakeDevice()
-            device.invalid_profiles = lambda: [_invalid_status("x")]
+            device.get_invalid_profiles = lambda: [_invalid_status("x")]
             mock_make_device.return_value = device
 
             with self.assertRaises(ValueError) as ctx:
@@ -350,7 +353,7 @@ class TestWireScanSuite(unittest.TestCase):
                 expected = ["WS27644", "WS28144", "WS28444", "WS28744"]
                 self.assertEqual(suite.wires, expected)
                 self.assertEqual(list(suite.devices), expected)
-                self.assertEqual([d.name for d in suite.devices.values()], expected)
+                self.assertEqual([d.device_name for d in suite.devices.values()], expected)
                 self.assertIs(suite.devices["WS28744"], original)
                 self.assertEqual(mock_make.call_count, 4)
 

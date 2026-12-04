@@ -134,7 +134,7 @@ class MeasurementWidget(QGroupBox):
             self.detector_combo.blockSignals(False)
             return
 
-        detectors = getattr(self.my_wire.metadata, "detectors", [])
+        detectors = self.my_wire.meta.get("detectors", [])
         if isinstance(detectors, dict):
             timing = "CU" if self._beampath.startswith("CU") else "SC"
             detectors = detectors.get(timing, [])
@@ -142,7 +142,7 @@ class MeasurementWidget(QGroupBox):
             detector, area = detector_string.split(":")
             self.detector_combo.addItem(detector, area)
 
-        default = getattr(self.my_wire.metadata, "default_detector", "")
+        default = self.my_wire.meta.get("default_detector", "")
         if isinstance(default, dict):
             timing = "CU" if self._beampath.startswith("CU") else "SC"
             default = default.get(timing, "")
@@ -161,7 +161,7 @@ class MeasurementWidget(QGroupBox):
             self.toroid_combo.blockSignals(False)
             return
 
-        toroids = getattr(self.my_wire.metadata, "charge_toroids", [])
+        toroids = self.my_wire.meta.get("charge_toroids", [])
         for toroid in toroids:
             self.toroid_combo.addItem(toroid)
 
@@ -175,7 +175,7 @@ class MeasurementWidget(QGroupBox):
             self.bpm_list.blockSignals(False)
             return
 
-        jitter_bpms = getattr(self.my_wire.metadata, "jitter_bpms", None)
+        jitter_bpms = self.my_wire.meta.get("jitter_bpms", None)
         if jitter_bpms:
             for bpm in jitter_bpms:
                 self.bpm_list.addItem(bpm)

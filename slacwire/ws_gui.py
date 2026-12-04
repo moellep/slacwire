@@ -479,18 +479,15 @@ class WireScanSuiteGUI(Display):
         if self.measurement.active_wire is None:
             return
 
+        wire = self.measurement.active_wire
         children = self.ui.ParametersGroupBox.findChildren(QWidget)
         for child in children:
             name = child.objectName()
             if name.endswith("Label"):
                 continue
-            pv_obj = getattr(
-                self.measurement.active_wire.controls_information.PVs,
-                name,
-                None,
-            )
-            if pv_obj is not None:
-                child.channel = pv_obj.pvname
+            # Widget names are accessor names; the address carries the protocol
+            if wire.has_accessor(name):
+                child.channel = wire.accessor(name).channel_address
 
         if hasattr(self, "speed_monitor"):
             self.speed_monitor.set_wire(self.measurement.active_wire)
@@ -501,10 +498,10 @@ class WireScanSuiteGUI(Display):
         if wire is None:
             return ""
         try:
-            invalid = wire.invalid_profiles()
+            invalid = wire.get_invalid_profiles()
         except Exception as exc:
             return f"Could not check wire speed: {exc}"
-        return format_invalid_planes(wire.name, invalid) if invalid else ""
+        return format_invalid_planes(wire.device_name, invalid) if invalid else ""
 
     def start_scan_callback(self):
         problems = self._speed_problems()

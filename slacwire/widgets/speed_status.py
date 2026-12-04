@@ -52,12 +52,12 @@ class _SpeedPoller(QObject):
         statuses = {}
         active = []
         try:
-            active = wire.active_profiles()
+            active = wire.get_active_profiles()
         except Exception:
             pass
         for plane in PLANES:
             try:
-                statuses[plane] = wire.range_status(plane)
+                statuses[plane] = wire.get_range_status(plane)
             except Exception:
                 statuses[plane] = None
         self.statusesReady.emit(wire, (statuses, active))
