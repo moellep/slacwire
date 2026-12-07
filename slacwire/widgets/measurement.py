@@ -195,9 +195,7 @@ class MeasurementWidget(QGroupBox):
             return
 
         try:
-            self.my_wire = self.create_wire(
-                area=self.wire_combo.currentData(), name=wire
-            )
+            self.my_wire = self.create_wire(wire)
         except Exception as e:
             print(f"Failed to create wire {wire} in area {self.current_area}: {e}")
             return

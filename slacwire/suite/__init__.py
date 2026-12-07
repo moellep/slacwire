@@ -51,7 +51,7 @@ class WireScanSuite(LogbookMixin, JitterCompareMixin, CompareMixin, DiagnosticsM
     persistent run tracking.
 
     This class bridges the gap between the raw measurement/analysis primitives
-    (WireMeasurementCollection, WireMeasurementAnalysis, create_wire) and
+    (WireMeasurementCollection, WireMeasurementAnalysis, create_device) and
     operational requirements by providing:
 
     - Batch processing: Run multiple wires and scan types in sequence
@@ -71,7 +71,7 @@ class WireScanSuite(LogbookMixin, JitterCompareMixin, CompareMixin, DiagnosticsM
 
     Attributes:
         wires: Wire names (e.g., "WS28144")
-        devices: Cached wire device instances created via create_wire()
+        devices: Cached wire device instances created via create_device()
         beampath: Accelerator beampath identifier (e.g., "CU_HXR", "SC_BSYD")
         detector: Primary detector override for measurements (e.g., "PMT29150").
             Defaults to None, in which case each device's default detector is used.

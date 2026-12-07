@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..view import WireScanView
 
-from slac_devices.reader import create_wire
+from slac_devices.reader import create_device
 
 from ..registry import RunRegistry
 from slacwire._constants import WIRE_AREA_LOOKUP, _SCOPE_DATA_DIR, dated_output_dir
@@ -73,7 +73,7 @@ class WireScanSuiteBase:
         """Build devices for configured wires, ordering wires and devices by z.
 
         Existing device instances are reused. Both ``wires`` and ``devices``
-        end up sorted by ``sum_l_meters`` so they always iterate identically.
+        end up sorted by ``meta.sum_l_meters`` so they always iterate identically.
         """
         devices = {
             wire: self.devices[wire] if wire in self.devices else self._make_device(wire)
@@ -86,7 +86,7 @@ class WireScanSuiteBase:
     def _sort_by_z(devices: dict) -> dict:
         """Return devices ordered by beamline position (unknown positions last)."""
         def key(item):
-            z = getattr(item[1], "sum_l_meters", None)
+            z = getattr(item[1].meta, "sum_l_meters", None)
             return z if isinstance(z, (int, float)) else float("inf")
 
         return dict(sorted(devices.items(), key=key))
@@ -106,8 +106,8 @@ class WireScanSuiteBase:
 
     def _make_device(self, wire: str):
         """Create a wire device instance."""
-        wire_name, area = self._resolve_wire_and_area(wire)
-        return create_wire(area, wire_name)
+        wire_name, _ = self._resolve_wire_and_area(wire)
+        return create_device(wire_name)
 
     def _resolve_scope_data_path(
         self,

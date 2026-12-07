@@ -9,7 +9,7 @@ from pydm import Display
 from PyQt5.QtCore import QThread, pyqtSignal
 from qtpy.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 
-from slac_devices.reader import create_wire
+from slac_devices.reader import create_device
 from slacwire._constants import VALID_BEAMPATHS, _BASE_DIR, default_scan_mode
 from slacwire.widgets.error_dialog import ErrorDialog
 from slacwire.widgets.measurement import MeasurementWidget, extract_measurement_data
@@ -117,7 +117,7 @@ class WireScanSuiteGUI(Display):
         self.nav = NavigationWidget(yaml_data)
         self.measurement = MeasurementWidget(
             area_to_wires,
-            create_wire_fn=self._create_wire,
+            create_wire_fn=create_device,
         )
         self.plots = PlotWidget()
         self.measurement.set_fit_control(self.plots.fit_control)
@@ -264,9 +264,6 @@ class WireScanSuiteGUI(Display):
             beampath=self.nav.beampath,
             detector=self.measurement.detector or "PMT29150",
         )
-
-    def _create_wire(self, area, name):
-        return create_wire(area=area, name=name)
 
     def ui_filename(self):
         return "wire_scan_gui.ui"

@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 # slac_devices itself is real (the suite needs slac_devices.wire.SpeedState);
 # only the reader, which pulls in slac_db, is stubbed.
 fake_slac_devices_reader = types.ModuleType("slac_devices.reader")
-fake_slac_devices_reader.create_wire = MagicMock()
+fake_slac_devices_reader.create_device = MagicMock()
 
 fake_slac_measurements = types.ModuleType("slac_measurements")
 fake_slac_measurements_wires = types.ModuleType("slac_measurements.wires")
@@ -339,7 +339,7 @@ class TestWireScanSuite(unittest.TestCase):
 
         def make(wire):
             device = _FakeDevice(name=wire)
-            device.sum_l_meters = z[wire]
+            device.meta.sum_l_meters = z[wire]
             return device
 
         with tempfile.TemporaryDirectory() as tmp:
