@@ -39,7 +39,7 @@ def main():
     # POSIT: same iteration as slac_measurements.tmit_loss._get_bpm_data, whose
     # area collections include BPMs that are not on the CU_SXR beampath.
     tmit = {
-        v.controls_information.control_name: k
+        v.meta.cs_name: k
         for bp in ("CU_HXR", "CU_SXR")
         for a in slac_devices.reader.create_beampath(
             bp, device_types={"bpms"}
