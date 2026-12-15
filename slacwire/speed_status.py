@@ -2,7 +2,7 @@
 
 import logging
 
-from slac_devices.wire import SpeedState
+from slac_devices.element.wire import SpeedState
 
 PLANES = ("x", "y", "u")
 

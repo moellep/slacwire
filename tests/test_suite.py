@@ -8,9 +8,9 @@ import types
 from unittest.mock import MagicMock, patch
 
 # Provide lightweight stubs so this test can run without full accelerator stack.
-# slac_devices itself is real (the suite needs slac_devices.wire.SpeedState);
+# slac_devices itself is real (the suite needs slac_devices.element.wire.SpeedState);
 # only the reader, which pulls in slac_db, is stubbed.
-fake_slac_devices_reader = types.ModuleType("slac_devices.reader")
+fake_slac_devices_reader = types.ModuleType("slac_devices.element.reader")
 fake_slac_devices_reader.create_device = MagicMock()
 
 fake_slac_measurements = types.ModuleType("slac_measurements")
@@ -34,7 +34,7 @@ fake_slac_measurements.wires = fake_slac_measurements_wires
 fake_slac_measurements_wires.analysis = fake_slac_measurements_analysis
 fake_slac_measurements_analysis.results = fake_slac_measurements_results
 
-sys.modules.setdefault("slac_devices.reader", fake_slac_devices_reader)
+sys.modules.setdefault("slac_devices.element.reader", fake_slac_devices_reader)
 sys.modules.setdefault("slac_measurements", fake_slac_measurements)
 sys.modules.setdefault("slac_measurements.wires", fake_slac_measurements_wires)
 sys.modules.setdefault("slac_measurements.wires.scan", fake_slac_measurements_scan)
@@ -73,7 +73,7 @@ class _FakeDevice:
 
 
 def _invalid_status(profile="x"):
-    from slac_devices.wire import SpeedState
+    from slac_devices.element.wire import SpeedState
 
     return SimpleNamespace(
         profile=profile,

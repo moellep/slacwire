@@ -13,7 +13,12 @@ import json
 import pathlib
 import sys
 
-import slac_devices.reader
+import slac_devices.element
+import slac_devices.element.bpm
+import slac_devices.element.lblm
+import slac_devices.element.pmt
+import slac_devices.element.reader
+import slac_devices.element.toroid
 import yaml
 
 _DB = importlib.resources.files("slac_db") / "package_data/yaml"
@@ -34,18 +39,17 @@ def main():
         }
         for k, v in d["bpms"].items()
     }
-    lblms, pmts = _detectors(_cu(m["detectors"]))
+    lblms, pmts, toroids = _measured(m, bpms)
     # TMITLoss reads TMITHST from every BPM on the beampath, in every area; serve HXR and SXR.
     # POSIT: same iteration as slac_measurements.tmit_loss._get_bpm_data, whose
     # area collections include BPMs that are not on the CU_SXR beampath.
     tmit = {
         v.meta.cs_name: k
         for bp in ("CU_HXR", "CU_SXR")
-        for a in slac_devices.reader.create_beampath(
+        for a in slac_devices.element.reader.create_beampath(
             bp, device_types={"bpms"}
         ).areas.values()
-        if a.bpm_collection
-        for k, v in a.bpm_collection.bpms.items()
+        for k, v in a.get_devices("bpms").items()
     }
     r = {
         "area": m["area"],
@@ -57,7 +61,7 @@ def main():
         "pmts": pmts,
         "tmit_bpms": tmit,
         "tmitloss": m.get("tmitloss") or {"downstream": [], "upstream": []},
-        "toroids": _toroids(m["area"], d, m["charge_toroids"]),
+        "toroids": toroids,
         "jitter_bpms": m["jitter_bpms"],
         "charge_toroids": m["charge_toroids"],
         "default_detector": _cu(m["default_detector"]),
@@ -66,32 +70,13 @@ def main():
     p.write_text(json.dumps(r, indent=1, sort_keys=True))
     sys.stdout.write(
         f"{p}: {len(r['wire_pvs'])} wire pvs, {len(bpms)} bpms, {len(tmit)} tmit bpms,"
-        f" {len(pmts)} pmts, {len(lblms)} lblms, {len(r['toroids'])} toroids\n"
+        f" {len(pmts)} pmts, {len(lblms)} lblms, {len(toroids)} toroids\n"
     )
 
 
 def _cu(v):
     """CU entry of a metadata field that LTU wires split into {"CU": ..., "SC": ...}."""
     return v["CU"] if isinstance(v, dict) else v
-
-
-def _detectors(names):
-    """Return ({lblm: control_name}, {pmt: control_name}) for "NAME:AREA" detector strings."""
-    lblms = {}
-    pmts = {}
-    for s in names:
-        name, area = s.split(":")
-        if name == "TMITLOSS":
-            continue
-        d = _load(f"{area}.yaml")
-        for kind, z in (("lblms", lblms), ("pmts", pmts)):
-            if name in d.get(kind, {}):
-                z[name] = d[kind][name]["controls_information"]["control_name"]
-                break
-        else:
-            # slac_measurements skips a detector slac-devices can't create.
-            sys.stdout.write(f"skipping detector {s}: not in {area}.yaml\n")
-    return lblms, pmts
 
 
 def _find_wire(name):
@@ -107,22 +92,45 @@ def _load(name):
     return yaml.safe_load((_DB / name).read_text())
 
 
-def _toroids(area, db, names):
-    """Return {toroid: control_name} for the charge toroids slac-devices can create.
+def _measured(meta, bpms):
+    """Sort the devices the measurement creates by kind; add its BPMs to bpms.
 
-    POSIT: slac_measurements creates every charge_toroids entry starting with "IM"
-    as a toroid in the wire's area and reads its TMIT buffer.
+    POSIT: same names and skips as
+    slac_measurements.wires.collection.base._create_device_dictionary, which
+    reads X and Y from every BPM and TMIT from every toroid. Those BPMs may be
+    outside the wire's area (e.g. BPM2 in GUN for WS02).
+
+    Returns:
+        tuple: ({lblm: control_name}, {pmt: control_name}, {toroid: control_name})
     """
-    r = {}
-    for n in names:
-        if not n.startswith("IM"):
+    lblms = {}
+    pmts = {}
+    toroids = {}
+    for n in (
+        [s.split(":")[0] for s in _cu(meta["detectors"])]
+        + (meta.get("jitter_bpms") or [])
+        + (meta.get("charge_toroids") or [])
+    ):
+        if n == "TMITLOSS":
             continue
-        c = ((db.get("toroids") or {}).get(n) or {}).get("controls_information")
-        if c:
-            r[n] = c["control_name"]
+        try:
+            d = slac_devices.element.reader.create_device(n)
+        except slac_devices.element.DeviceError as e:
+            sys.stdout.write(f"skipping {n}: {e}\n")
+            continue
+        c = d.meta.cs_name
+        if isinstance(d, slac_devices.element.bpm.BPM):
+            bpms.setdefault(n, {"control_name": c, "z": d.meta.sum_l_meters})
+        elif isinstance(d, slac_devices.element.lblm.LBLM):
+            lblms[n] = c
+        elif isinstance(d, slac_devices.element.pmt.PMT):
+            pmts[n] = c
+        elif isinstance(d, slac_devices.element.toroid.Toroid):
+            toroids[n] = c
         else:
-            sys.stdout.write(f"skipping charge toroid {n}: not in {area}.yaml\n")
-    return r
+            raise ValueError(f"unexpected device {n}: {type(d).__name__}")
+    return lblms, pmts, toroids
+
 
 
 if __name__ == "__main__":

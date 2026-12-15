@@ -49,17 +49,15 @@ class _SpeedPoller(QObject):
 
     @pyqtSlot(object)
     def poll(self, wire):
-        statuses = {}
         active = []
         try:
             active = wire.get_active_profiles()
         except Exception:
             pass
-        for plane in PLANES:
-            try:
-                statuses[plane] = wire.get_range_status(plane)
-            except Exception:
-                statuses[plane] = None
+        try:
+            statuses = wire.get_range_statuses(PLANES)
+        except Exception:
+            statuses = dict.fromkeys(PLANES)
         self.statusesReady.emit(wire, (statuses, active))
 
 

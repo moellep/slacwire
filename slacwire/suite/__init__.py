@@ -8,7 +8,7 @@ This sub-package composes WireScanSuite from separate concern modules:
 - _run: measurement execution (collection + analysis)
 - _results: result queries and display
 - _loader: load previously saved .h5 scan files
-- _diagnostics: CA cache inspection utilities
+- _diagnostics: open channel inspection utilities
 - _jitter_compare: jitter correction comparison and FFT analysis
 - _compare: multi-detector overlay plotting for completed scans
 - _logbook: post scan results to the SLAC physics logbook

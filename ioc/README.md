@@ -241,7 +241,7 @@ slac-measurements skips them.
 
 Marked `ASSUMED` in the code: the wire moves when the EDEF starts after `STARTSCAN`;
 `SCANSTAT` is -1 idle and 1 while scanning; the lowest free EDEF slot is assigned;
-the retract motion takes about 1 s; `SIOC:SYS0:AL00:MODE` reads `Normal`; the
+the retract motion takes about 1 s; the
 `--h5` file was taken with `SCANPULSES` 350; `RATE_MPS_*` shots line up with the
 shots BYKIK lets through; a `MOTR` move runs at `MOTR.VELO` with no acceleration;
 the `X/Y/UWIREINNER` and `OUTER` PVs are integers (slac-devices sends them to

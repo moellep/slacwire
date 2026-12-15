@@ -1,6 +1,14 @@
 {
  "area": "LTUH",
  "bpms": {
+  "BPMBSYQ6": {
+   "control_name": "BPMS:BSYH:735",
+   "z": 1155.950636
+  },
+  "BPMBSYQA0": {
+   "control_name": "BPMS:BSYH:910",
+   "z": 1191.775987
+  },
   "BPMDL1": {
    "control_name": "BPMS:LTUH:250",
    "z": 1256.338
@@ -155,7 +163,6 @@
   "LBLM32A": "LBLM:LTUH:738:A"
  },
  "pmts": {
-  "PMT755": "PMT:LTUH:755",
   "PMT756": "PMT:LTUH:756",
   "PMT820": "PMT:LTUH:820"
  },

@@ -326,9 +326,10 @@ class Sim:
         self._add("SIM:FAULT", self._fault_init, self._on_fault)
 
     def _add_sioc(self):
-        # GUI header labels. ASSUMED: MODE text; the real value is not archived here.
+        # GUI header labels. MODE is a stringin ("Network Environment"); production
+        # reads PRODUCTION (checked 2026-12-12).
         self._add("SIOC:SYS0:AL00:TOD", _tod())
-        self._add("SIOC:SYS0:AL00:MODE", "Normal")
+        self._add("SIOC:SYS0:AL00:MODE", "PRODUCTION")
 
     def _add_wire(self):
         r = self._src["ranges"]

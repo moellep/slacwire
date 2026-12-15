@@ -9,7 +9,7 @@ from pydm import Display
 from PyQt5.QtCore import QThread, pyqtSignal
 from qtpy.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 
-from slac_devices.reader import create_device
+from slac_devices.element.reader import create_device
 from slacwire._constants import VALID_BEAMPATHS, _BASE_DIR, default_scan_mode
 from slacwire.widgets.error_dialog import ErrorDialog
 from slacwire.widgets.measurement import MeasurementWidget, extract_measurement_data
@@ -274,6 +274,7 @@ class WireScanSuiteGUI(Display):
     def init_ui(self):
         self.ControlsLayout.insertWidget(0, self.nav)
         self.ControlsLayout.insertWidget(1, self.measurement)
+        self._set_system_channels()
         self.measurement.set_beampath(self.nav.beampath)
         self.measurement.update_area(self.nav.area)
 
@@ -488,6 +489,14 @@ class WireScanSuiteGUI(Display):
 
         if hasattr(self, "speed_monitor"):
             self.speed_monitor.set_wire(self.measurement.active_wire)
+
+    def _set_system_channels(self):
+        """Point the time of day and mode labels at slac-db's SYSSTATUS device"""
+        import slac_devices.element
+
+        d = slac_devices.element.Device("SYSSTATUS")
+        self.ui.timeOfDayLabel.channel = d.accessor("time_of_day").channel_address
+        self.ui.modeLabel.channel = d.accessor("mode").channel_address
 
     def _speed_problems(self) -> str:
         """Return a description of active planes with invalid speed, or ''."""

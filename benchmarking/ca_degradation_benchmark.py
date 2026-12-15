@@ -254,6 +254,15 @@ def count_open_fds() -> int:
             return -1
 
 
+def ca_cache_info() -> dict:
+    """pyepics cache sizes: PV objects and the current context's channels."""
+    ctx = epics.ca.current_context()
+    return {
+        "pv_cache_total": len(_PVcache_),
+        "channel_cache_total": len(epics.ca._cache.get(ctx, {}) if ctx is not None else {}),
+    }
+
+
 def clear_ca_cache_all() -> None:
     """Aggressively clear all CA cache entries.
 
@@ -315,7 +324,7 @@ def run_benchmark(
     _reset_monitor_count()
     baseline_latency = measure_caget_latency(canary_pv, latency_samples)
     baseline_connect = measure_fresh_connect(canary_pv)
-    baseline_cache = suite.cache_info()
+    baseline_cache = ca_cache_info()
     print(
         f"[baseline] cache={baseline_cache['pv_cache_total']}/"
         f"{baseline_cache['channel_cache_total']}  "
@@ -354,7 +363,7 @@ def run_benchmark(
             pend_io_ms = measure_pend_io()
             connect_ms = measure_fresh_connect(canary_pv)
             latency = measure_caget_latency(canary_pv, latency_samples)
-            cache = suite.cache_info()
+            cache = ca_cache_info()
             fd_count = count_open_fds()
 
             # If latency cliff detected, cancel HST monitors and re-measure

@@ -25,6 +25,10 @@
    "control_name": "BPMS:IN20:781",
    "z": 19.982
   },
+  "BPM2": {
+   "control_name": "BPMS:IN20:221",
+   "z": 0.8925736
+  },
   "BPM6": {
    "control_name": "BPMS:IN20:425",
    "z": 8.494
@@ -322,6 +326,7 @@
   "upstream": []
  },
  "toroids": {
+  "IM01": "TORO:IN20:215",
   "IM02": "TORO:IN20:431",
   "IM03": "TORO:IN20:791"
  },

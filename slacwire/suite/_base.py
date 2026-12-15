@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..view import WireScanView
 
-from slac_devices.reader import create_device
+from slac_devices.element.reader import create_device
 
 from ..registry import RunRegistry
 from slacwire._constants import WIRE_AREA_LOOKUP, _SCOPE_DATA_DIR, dated_output_dir

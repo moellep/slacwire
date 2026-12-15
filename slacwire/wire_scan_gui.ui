@@ -163,22 +163,22 @@ QPushButton#helpButton:hover { background-color: rgb(240, 240, 240); }</string>
           <number>0</number>
          </property>
          <item>
-          <widget class="PyDMLabel" name="PyDMLabel">
+          <widget class="PyDMLabel" name="timeOfDayLabel">
            <property name="toolTip">
             <string/>
            </property>
            <property name="channel" stdset="0">
-            <string>SIOC:SYS0:AL00:TOD</string>
+            <string/>
            </property>
           </widget>
          </item>
          <item>
-          <widget class="PyDMLabel" name="PyDMLabel_2">
+          <widget class="PyDMLabel" name="modeLabel">
            <property name="toolTip">
             <string/>
            </property>
            <property name="channel" stdset="0">
-            <string>SIOC:SYS0:AL00:MODE</string>
+            <string/>
            </property>
           </widget>
          </item>

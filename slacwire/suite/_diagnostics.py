@@ -2,104 +2,87 @@ from __future__ import annotations
 
 import logging
 
+import slac_devices.element
+
 logger = logging.getLogger("wire_scan_logger")
 
 
 class DiagnosticsMixin:
-    """Read-only CA cache inspection for wire scan sessions."""
+    """Read-only inspection of the control system channels open in a session.
 
-    def cache_info(self) -> dict:
-        """Return a snapshot of the EPICS CA cache state.
+    Channels come from `slac_devices.element.channels`, which lists the
+    channels opened by slac-devices, including slac-timing's. The "EDEF" and
+    "BSA" groups hold a reserved buffer's control PVs while it is open. History
+    reads open and close their channels within one call, so they are not
+    listed.
+    """
+
+    def channel_info(self) -> dict:
+        """Return counts of the open channels.
 
         Returns a dict with keys:
-            context: Current CA context ID (or None)
-            pv_cache_total: Total entries in the global PV object cache
-            channel_cache_total: Total entries in the context's channel cache
-            per_device: Dict mapping wire name -> count of matching PV cache
-                entries. Also contains "EDEF" and "BSA" keys with counts of
-                PVs matching those subsystems.
+            total: number of open channels
+            connected: how many are connected
+            monitoring: how many have a monitor
+            per_device: Dict mapping wire name -> count of its channels. Also
+                contains "EDEF", "BSA" and "_unmatched" keys (see
+                `channel_names`).
         """
-        import epics.ca
-        from epics.pv import _PVcache_
-
-        ctx = epics.ca.current_context()
-        context_cache = epics.ca._cache.get(ctx, {}) if ctx is not None else {}
-
-        per_device: dict[str, int] = {}
-        for wire_name in self.devices:
-            wire = self.devices[wire_name]
-            ctrl = wire.meta.cs_name
-            count = sum(
-                1 for name in context_cache if ctrl in name
-            )
-            per_device[wire_name] = count
-        per_device["EDEF"] = sum(1 for name in context_cache if "EDEF" in name)
-        per_device["BSA"] = sum(1 for name in context_cache if "BSA" in name)
-
+        c = slac_devices.element.channels()
         return {
-            "context": ctx,
-            "pv_cache_total": len(_PVcache_),
-            "channel_cache_total": len(context_cache),
-            "per_device": per_device,
+            "total": len(c),
+            "connected": sum(1 for x in c if x.connected),
+            "monitoring": sum(1 for x in c if x.monitoring),
+            "per_device": {
+                k: len(v) for k, v in self._group([x.name for x in c]).items()
+            },
         }
 
-    def cache_pvs(self) -> dict[str, list[str]]:
-        """Return actual PV names in the cache, grouped by device.
+    def channel_names(self) -> dict[str, list[str]]:
+        """Return the open channels' PV names, grouped by device.
 
-        Returns a dict mapping wire name -> sorted list of cached PV names.
+        Returns a dict mapping wire name -> sorted list of PV names.
         Additional keys "EDEF" and "BSA" group PVs belonging to those
         subsystems. "_unmatched" contains PVs that don't match any configured
         wire device or subsystem.
         """
-        import epics.ca
-        from epics.pv import _PVcache_
+        return {
+            k: sorted(v)
+            for k, v in self._group(
+                [x.name for x in slac_devices.element.channels()]
+            ).items()
+        }
 
-        ctx = epics.ca.current_context()
-        context_cache = epics.ca._cache.get(ctx, {}) if ctx is not None else {}
+    def channel_summary(self) -> str:
+        """Return a formatted summary of the open channels."""
+        i = self.channel_info()
+        lines = [
+            "Channel Diagnostics",
+            f"  Open:           {i['total']}",
+            f"  Connected:      {i['connected']}",
+            f"  Monitoring:     {i['monitoring']}",
+            "  Per device:",
+        ]
+        for wire, count in sorted(i["per_device"].items()):
+            lines.append(f"    {wire:12s}  {count}")
+        return "\n".join(lines)
 
-        all_names = list(context_cache.keys())
-        all_names.extend(pvid[0] for pvid in _PVcache_ if pvid[0] not in context_cache)
-
+    def _group(self, names: list[str]) -> dict[str, list[str]]:
         grouped: dict[str, list[str]] = {wire: [] for wire in self.devices}
         grouped["EDEF"] = []
         grouped["BSA"] = []
         grouped["_unmatched"] = []
-
-        ctrl_map = {
-            wire_name: self.devices[wire_name].meta.cs_name
-            for wire_name in self.devices
-        }
-
-        for name in all_names:
+        ctrl_map = {w: self.devices[w].meta.cs_name for w in self.devices}
+        for name in names:
             if "EDEF" in name:
                 grouped["EDEF"].append(name)
             elif "BSA" in name:
                 grouped["BSA"].append(name)
             else:
-                matched = False
                 for wire_name, ctrl in ctrl_map.items():
                     if ctrl in name:
                         grouped[wire_name].append(name)
-                        matched = True
                         break
-                if not matched:
+                else:
                     grouped["_unmatched"].append(name)
-
-        return {k: sorted(v) for k, v in grouped.items()}
-
-    def cache_summary(self) -> None:
-        """Print a formatted summary of CA cache state."""
-        info = self.cache_info()
-
-        lines = [
-            "CA Cache Diagnostics",
-            f"  Context:        {info['context']}",
-            f"  PV objects:     {info['pv_cache_total']}",
-            f"  Channel pool:   {info['channel_cache_total']}",
-            "  Per device:",
-        ]
-        for wire, count in sorted(info["per_device"].items()):
-            lines.append(f"    {wire:12s}  {count}")
-
-        summary = "\n".join(lines)
-        print(summary)
+        return grouped

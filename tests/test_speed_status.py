@@ -1,6 +1,6 @@
 import logging
 import unittest
-from slac_devices.wire import RangeStatus, SpeedState
+from slac_devices.element.wire import RangeStatus, SpeedState
 
 from slacwire.speed_status import (
     ALARM_FIELD_STYLE,
